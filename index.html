@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reminder App</title>
+<meta name="theme-color" content="#0a050f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reminder App">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one tall column, next task big at the top, list below, full-screen alert on top of everything */
+:root{
+  --bg:#0a050f; --card:#170b29; --ink:#f5ecfc; --muted:#bfa6dc; --line:#44207a;
+  --accent:#a855f7; --accent-ink:#ffffff; --warn:#fb923c; --danger:#fb7185; --ok:#a855f7;
+  --grad:linear-gradient(135deg,#5b21b6,#7e22ce 60%,#be185d);
+  --display:"Bricolage Grotesque","DM Sans",system-ui,sans-serif;
+  --body:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:radial-gradient(circle at 10% 0%,rgba(109,40,217,.55),transparent 48%),radial-gradient(circle at 95% 28%,rgba(157,23,77,.22),transparent 38%),var(--bg) fixed;color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45;
+  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:32px;letter-spacing:-.5px;background:linear-gradient(135deg,#c084fc,#a855f7 60%,#db2777);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;width:fit-content}
+h2{font-size:18px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sub{color:var(--muted);font-size:14px;margin:2px 0 0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;min-height:44px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #c084fc;outline-offset:2px}
+.primary{background:var(--grad);color:#fff;border-color:transparent;font-weight:700}
+.chip{font-size:13px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);min-height:0}
+.chip.on{background:var(--grad);color:#fff;border-color:transparent}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.next{background:linear-gradient(135deg,#000000 0%,#4c1d95 55%,#9d174d 100%);color:#fff;border:1px solid rgba(168,85,247,.45)}
+.next .label{font-size:13px;opacity:.85;text-transform:uppercase;letter-spacing:.06em}
+.next .title{font-family:var(--display);font-size:26px;margin:4px 0;overflow-wrap:anywhere}
+.next .count{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grow{flex:1;min-width:0}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+input[type=text],input[type=email],input[type=password],input[type=time],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);min-height:44px}
+textarea{min-height:110px;resize:vertical}
+.hint{font-size:13px;color:var(--muted);margin:6px 0 0}
+.tabs{display:flex;gap:8px}
+.tabs button{flex:1}
+.tabs button[aria-selected="true"]{background:var(--grad);color:#fff;border-color:transparent}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.item .time{font-variant-numeric:tabular-nums;font-weight:700;min-width:64px}
+.item .name{flex:1;min-width:0;overflow-wrap:anywhere}
+.item.done .name{text-decoration:line-through;color:var(--muted)}
+.item.late{border-color:var(--danger)}
+.item .tag{font-size:12px;color:var(--muted)}
+.item button{min-height:40px;padding:6px 10px;font-size:14px}
+.sect{display:flex;align-items:baseline;justify-content:space-between}
+.empty{color:var(--muted);text-align:center;padding:18px 8px}
+.banner{border:1px dashed #a855f7;border-radius:14px;padding:12px;font-size:14px}
+#toast{border:1px solid var(--line);position:fixed;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;display:none;z-index:20}
+#alert{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;justify-content:center;align-items:center;gap:18px;text-align:center;padding:24px;background:#3b0764;color:#fff}
+#alert.show{display:flex;animation:pulse 1s infinite alternate}
+#alert h2{font-size:34px}
+#alert .big{font-size:22px;max-width:480px;overflow-wrap:anywhere}
+#alert button{min-width:240px;min-height:56px;font-size:18px;font-weight:700;border:0}
+#alert .ok{background:#fff;color:#3b0764}
+#alert .snz{background:rgba(255,255,255,.18);color:#fff}
+@keyframes pulse{from{background:#6d28d9}to{background:#12041f}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Reminder App</h1>
+      <p class="sub" id="today"></p>
+      <p class="sub" id="syncStatus" style="font-size:12px">Sync: starting</p>
+    </div>
+    <button class="chip" id="armBtn" type="button">Alarms off</button>
+  </div>
+
+  <section class="card" id="hello">
+    <h2 id="greet">Good day</h2>
+    <p class="sub" style="font-size:15px">What is on the plan today?</p>
+    <form id="cmdForm" class="row" style="margin-top:10px;flex-wrap:nowrap">
+      <input type="text" id="cmd" class="grow" placeholder="e.g. 4:30 call the doctor" autocomplete="off" aria-label="Your command">
+      <button class="primary" type="submit">Add</button>
+    </form>
+    <p class="hint">Write the time and the task, for example: 4:30 call the doctor. Start with "tomorrow" to set it for tomorrow, for example: tomorrow 9 pay the bill.</p>
+  </section>
+
+  <div class="banner" id="armHelp">
+    To get reminders, turn on Morning mode with the button above, then keep this app open with the screen on. Alarms cannot ring if the app is closed.
+  </div>
+
+  <section class="card next" id="nextCard" aria-live="polite">
+    <div class="label">Next task</div>
+    <div class="title" id="nextTitle">No tasks yet</div>
+    <div class="count" id="nextCount">--:--</div>
+  </section>
+
+  <section class="card">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tabOne" aria-selected="true">Single task</button>
+      <button type="button" role="tab" id="tabMany" aria-selected="false">Night list</button>
+    </div>
+
+    <form id="oneForm" style="margin-top:14px;display:flex;flex-direction:column;gap:12px">
+      <div>
+        <label for="tTitle">Task</label>
+        <input type="text" id="tTitle" placeholder="e.g. Call the doctor" required autocomplete="off">
+      </div>
+      <div class="row">
+        <div class="grow">
+          <label for="tTime">Time</label>
+          <input type="time" id="tTime" required>
+        </div>
+        <div class="grow">
+          <label for="tDay">Day</label>
+          <select id="tDay"><option value="0">Today</option><option value="1">Tomorrow</option><option value="2">Day after tomorrow</option></select>
+        </div>
+      </div>
+      <div class="row">
+        <input type="checkbox" id="tRepeat"> <label for="tRepeat" style="margin:0;font-size:15px;color:var(--ink)">Repeat every day</label>
+      </div>
+      <button class="primary" type="submit">Add task</button>
+    </form>
+
+    <form id="manyForm" style="margin-top:14px;display:none;flex-direction:column;gap:12px">
+      <div>
+        <label for="bulk">One task per line, with its time</label>
+        <textarea id="bulk" placeholder="9:00 Team meeting&#10;11:30 Pay the electricity bill&#10;4 Call the doctor&#10;16:45 Gym"></textarea>
+        <p class="hint">If you do not write am or pm, 7 to 11 is treated as morning, and 12 to 6 as afternoon or evening. 24-hour time (16:45) also works.</p>
+      </div>
+      <div>
+        <label for="bDay">Day</label>
+        <select id="bDay"><option value="0">Today</option><option value="1">Tomorrow</option><option value="2">Day after tomorrow</option></select>
+      </div>
+      <button class="primary" type="submit">Add the whole list</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>My daily routine</h2>
+    <p class="hint">Write it once and save it. Then each night one button adds the whole routine for tomorrow. Put the time and the task on each line.</p>
+    <textarea id="routine" style="min-height:260px;margin-top:10px" aria-label="Routine"></textarea>
+    <div class="row" style="margin-top:10px">
+      <div class="grow">
+        <label for="rDay">Apply to</label>
+        <select id="rDay"><option value="0">Today</option><option value="1">Tomorrow</option><option value="2">Day after tomorrow</option></select>
+      </div>
+      <div class="grow">
+        <label for="rShift">Shift all times (holidays, changes)</label>
+        <select id="rShift">
+          <option value="0">As written</option>
+          <option value="30">30 minutes later</option>
+          <option value="60">1 hour later</option>
+          <option value="120">2 hours later</option>
+          <option value="-30">30 minutes earlier</option>
+          <option value="-60">1 hour earlier</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary grow" type="button" id="rApply">Apply routine</button>
+      <button type="button" id="rSave">Save routine</button>
+    </div>
+    <p class="hint">Any time before 5:00 am (for example 1:00 am) counts as the next day. On a holiday, delete lines from the box or shift the times before applying.</p>
+  </section>
+
+  <section>
+    <div class="sect"><h2>Task list</h2><button type="button" class="chip" id="clearDone">Clear finished</button></div>
+    <div class="list" id="list" style="margin-top:10px"></div>
+  </section>
+
+  <section class="card">
+    <h2>Reminder strength</h2>
+    <div class="row" style="margin-top:10px">
+      <div class="grow">
+        <label for="sPre">Warn me before a task</label>
+        <select id="sPre">
+          <option value="5">5 minutes before (forced)</option>
+          <option value="30,5">30 and 5 minutes before</option>
+          <option value="30,10,5">30, 10 and 5 minutes before</option>
+          <option value="">Only at the exact time</option>
+        </select>
+      </div>
+      <div class="grow">
+        <label for="sNag">If I ignore it, ring again</label>
+        <select id="sNag">
+          <option value="1">Every 1 minute</option>
+          <option value="2">Every 2 minutes</option>
+          <option value="5">Every 5 minutes</option>
+          <option value="30">Every 30 minutes</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px"><button type="button" id="testBtn">Test the alarm</button></div>
+  </section>
+  <section class="card" id="acct" style="display:none">
+    <h2>Account and sync</h2>
+    <p class="hint" id="acctMsg" style="margin-bottom:10px"></p>
+    <div id="acctOut" style="display:flex;flex-direction:column;gap:10px">
+      <div><label for="aEmail">Email</label><input type="email" id="aEmail" autocomplete="email"></div>
+      <div><label for="aPass">Password</label><input type="password" id="aPass" autocomplete="current-password"></div>
+      <div class="row">
+        <button class="primary grow" type="button" id="aIn">Sign in</button>
+        <button class="grow" type="button" id="aUp">Create account</button>
+      </div>
+      <button type="button" id="aGoogle">Continue with Google</button>
+    </div>
+    <div id="acctIn" class="row" style="display:none">
+      <span class="grow" id="acctWho"></span>
+      <button type="button" id="aOut">Sign out</button>
+    </div>
+  </section>
+</div>
+
+<div id="toast" role="status"></div>
+
+<div id="alert" role="alertdialog" aria-live="assertive" aria-labelledby="aTitle">
+  <h2 id="aTitle">It is time</h2>
+  <div class="big" id="aText"></div>
+  <button class="ok" type="button" id="aAck" style="display:none">OK, I am getting ready</button>
+  <button class="ok" type="button" id="aDone">Done</button>
+  <button class="snz" type="button" id="aBusy">Not done yet, ask again in 30 minutes</button>
+  <button class="snz" type="button" id="aSnooze">Remind me in 5 minutes</button>
+</div>
+
+<script>
+(function(){
+  var KEY="reminder.v1", OLDKEY="chachu.v3"; /* OLDKEY: tasks saved by the earlier version are still read */
+  var mem=null;
+  var state={tasks:[],pre:"5",nag:2,armed:false,routine:""};
+
+  function load(){
+    try{var r=localStorage.getItem(KEY)||localStorage.getItem(OLDKEY); if(r){var s=JSON.parse(r); if(s&&s.tasks) state=Object.assign(state,s);}}catch(e){ if(mem) state=mem; }
+  }
+  var cloud={ref:null,server:false,dirty:false,writing:false,t:null,lastSig:"",merged:false};
+  function saveLocal(){
+    mem=state;
+    try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+  }
+  function save(){ saveLocal(); schedWrite(); }
+  function setStatus(msg){ var e=document.getElementById("syncStatus"); if(e) e.textContent=msg; }
+  function $(id){return document.getElementById(id);}
+  function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+  function pad(n){return (n<10?"0":"")+n;}
+  function fmtTime(ms){var d=new Date(ms);return pad(d.getHours())+":"+pad(d.getMinutes());}
+  function dayLabel(ms){
+    var t=new Date();t.setHours(0,0,0,0);
+    var d=new Date(ms);d.setHours(0,0,0,0);
+    var diff=Math.round((d-t)/86400000);
+    if(diff===0)return "Today"; if(diff===1)return "Tomorrow"; if(diff===-1)return "Yesterday";
+    return d.toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+  }
+  function atFor(dayOffset,h,m){var d=new Date();d.setDate(d.getDate()+dayOffset);d.setHours(h,m,0,0);return d.getTime();}
+
+  /* ---------- Sound, vibration, notifications ---------- */
+  var ac=null, alarmTimer=null, wake=null;
+  function ensureAudio(){
+    try{
+      if(!ac){var C=window.AudioContext||window.webkitAudioContext; if(C) ac=new C();}
+      if(ac&&ac.state==="suspended") ac.resume();
+    }catch(e){}
+  }
+  function beep(freq,dur,vol){
+    if(!ac) return;
+    try{
+      var o=ac.createOscillator(), g=ac.createGain();
+      o.type="square"; o.frequency.value=freq;
+      g.gain.setValueAtTime(vol||0.25,ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+dur);
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+dur);
+    }catch(e){}
+  }
+  function shortChime(){ beep(660,.18,.2); setTimeout(function(){beep(880,.25,.2);},220); try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(e){} }
+  function startAlarm(){
+    stopAlarm();
+    function burst(){
+      beep(988,.2,.35); setTimeout(function(){beep(740,.2,.35);},260);
+      setTimeout(function(){beep(988,.2,.35);},520); setTimeout(function(){beep(740,.2,.35);},780);
+      try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400]);}catch(e){}
+    }
+    burst(); alarmTimer=setInterval(burst,1600);
+  }
+  function stopAlarm(){ if(alarmTimer){clearInterval(alarmTimer);alarmTimer=null;} try{navigator.vibrate&&navigator.vibrate(0);}catch(e){} }
+  function notify(title,body){
+    try{
+      if(!("Notification" in window)||Notification.permission!=="granted") return;
+      var opts={body:body,requireInteraction:true,tag:"reminder",icon:"icons/icon-192.png",badge:"icons/icon-192.png",vibrate:[300,150,300]};
+      if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration){
+        navigator.serviceWorker.getRegistration().then(function(r){ if(r&&r.showNotification) r.showNotification(title,opts); else new Notification(title,opts); }).catch(function(){ try{new Notification(title,opts);}catch(e){} });
+      } else { new Notification(title,opts); }
+    }catch(e){}
+  }
+  function toast(msg,ms){
+    var t=$("toast"); t.textContent=msg; t.style.display="block";
+    clearTimeout(toast._t); toast._t=setTimeout(function(){t.style.display="none";},ms||4000);
+  }
+  function requestWake(){
+    try{ if(navigator.wakeLock&&navigator.wakeLock.request){ navigator.wakeLock.request("screen").then(function(l){wake=l;}).catch(function(){}); } }catch(e){}
+  }
+  document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible"&&state.armed){ requestWake(); tick(); } });
+
+  /* ---------- Alert ---------- */
+  var current=null, curMode="";
+  function showAlert(task,overdue,mode,mins){
+    current=task.id; curMode=mode||"due";
+    var pre=curMode==="pre";
+    $("aTitle").textContent=pre?("Only "+mins+" minute"+(mins===1?"":"s")+" left"):(overdue?"Is this task done?":"It is time");
+    $("aText").textContent=task.title+"  ("+fmtTime(task.at)+")";
+    $("aAck").style.display=pre?"":"none";
+    $("aDone").style.display=pre?"none":"";
+    $("aBusy").style.display=pre?"none":"";
+    $("aSnooze").style.display=pre?"none":"";
+    $("alert").className="show";
+    startAlarm();
+    notify(pre?(mins+" min to go: "+task.title):(overdue?"Is it done? "+task.title:"Now: "+task.title), "Time: "+fmtTime(task.at));
+  }
+  function hideAlert(){ $("alert").className=""; stopAlarm(); current=null; curMode=""; }
+  function find(id){for(var i=0;i<state.tasks.length;i++) if(state.tasks[i].id===id) return state.tasks[i]; return null;}
+  function finish(id){
+    var t=find(id); if(!t) return;
+    if(t.repeat){ t.at+=86400000; t.fired={}; t.nagAt=0; t.snoozeUntil=0; toast("Scheduled again for tomorrow"); }
+    else t.done=true;
+    save(); render();
+  }
+  $("aAck").onclick=function(){ hideAlert(); };
+  $("aBusy").onclick=function(){
+    var t=find(current); hideAlert();
+    if(t){ t.snoozeUntil=Date.now()+30*60000; save(); toast("I will ask again in 30 minutes",5000); }
+  };
+  $("aDone").onclick=function(){ var id=current; hideAlert(); if(id) finish(id); };
+  $("aSnooze").onclick=function(){
+    var t=find(current); hideAlert();
+    if(t){ t.snoozeUntil=Date.now()+5*60000; save(); toast("Reminding you again in 5 minutes"); }
+  };
+
+  /* ---------- Reminder engine ---------- */
+  function preList(){ return String(state.pre||"").split(",").filter(Boolean).map(Number); }
+  function tick(){
+    var now=Date.now(), pres=preList(), nagMs=(state.nag||2)*60000;
+    var due=null;
+    state.tasks.forEach(function(t){
+      if(t.done) return;
+      t.fired=t.fired||{};
+      var diff=t.at-now;
+      if(state.armed){
+        pres.forEach(function(m){
+          var k="p"+m;
+          if(diff<=m*60000 && diff>0 && !t.fired[k]){
+            t.fired[k]=1; save(); ensureAudio();
+            if(current===null){ showAlert(t,false,"pre",m); }
+            else { shortChime(); toast(m+" min to go: "+t.title,6000); notify(m+" min to go", t.title+" ("+fmtTime(t.at)+")"); }
+          }
+        });
+      }
+      if(diff<=0 && (now-t.at)<6*3600000){
+        if(t.snoozeUntil && now<t.snoozeUntil) return;
+        if(!t.nagAt || now-t.nagAt>=nagMs){
+          if(!due) due=t;
+        }
+      }
+    });
+    if(due && (current===null || curMode==="pre")){
+      if(curMode==="pre") hideAlert();
+      due.nagAt=Date.now(); due.snoozeUntil=0;
+      var overdue=(Date.now()-due.at)>90000;
+      save();
+      showAlert(due,overdue,"due");
+    }
+    renderNext();
+  }
+
+  /* ---------- Screen ---------- */
+  function countdown(ms){
+    var s=Math.abs(Math.round(ms/1000)), h=Math.floor(s/3600), m=Math.floor((s%3600)/60), x=s%60;
+    return (h>0?pad(h)+":":"")+pad(m)+":"+pad(x);
+  }
+  function renderNext(){
+    var now=Date.now(), best=null;
+    state.tasks.forEach(function(t){ if(!t.done && (!best||t.at<best.at)) best=t; });
+    if(!best){ $("nextTitle").textContent="No tasks yet"; $("nextCount").textContent="--:--"; return; }
+    $("nextTitle").textContent=best.title;
+    var diff=best.at-now;
+    $("nextCount").textContent=(diff<0?"Late: ":"")+countdown(diff);
+  }
+  function el(tag,cls,text){var e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e;}
+  function render(){
+    $("today").textContent=new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
+    var list=$("list"); list.textContent="";
+    var tasks=state.tasks.slice().sort(function(a,b){return a.at-b.at;});
+    if(!tasks.length){ list.appendChild(el("div","empty","No tasks yet. Add one above.")); }
+    var now=Date.now(), lastDay="";
+    tasks.forEach(function(t){
+      var dl=dayLabel(t.at);
+      if(dl!==lastDay){ lastDay=dl; var h=el("div","tag",dl); h.style.marginTop="6px"; list.appendChild(h); }
+      var late=!t.done && t.at<now;
+      var it=el("div","item"+(t.done?" done":"")+(late?" late":""));
+      it.appendChild(el("div","time",fmtTime(t.at)));
+      var nm=el("div","name",t.title);
+      if(t.repeat){ nm.appendChild(el("div","tag","Repeats daily")); }
+      it.appendChild(nm);
+      if(!t.done){
+        var ok=el("button",null,"Done"); ok.type="button"; ok.onclick=function(){finish(t.id);}; it.appendChild(ok);
+      }
+      var del=el("button",null,"Delete"); del.type="button"; del.onclick=function(){ state.tasks=state.tasks.filter(function(x){return x.id!==t.id;}); save(); render(); };
+      it.appendChild(del);
+      list.appendChild(it);
+    });
+    var b=$("armBtn");
+    b.textContent=state.armed?"Morning mode on":"Alarms off";
+    b.className="chip"+(state.armed?" on":"");
+    $("armHelp").style.display=state.armed?"none":"block";
+    renderNext();
+  }
+
+  /* ---------- Add ---------- */
+  function addTask(title,at,repeat){
+    state.tasks.push({id:uid(),title:title,at:at,repeat:!!repeat,done:false,fired:{},nagAt:0,snoozeUntil:0});
+  }
+  $("oneForm").onsubmit=function(e){
+    e.preventDefault();
+    var title=$("tTitle").value.trim(), tv=$("tTime").value; if(!title||!tv) return;
+    var p=tv.split(":"), at=atFor(+$("tDay").value,+p[0],+p[1]);
+    addTask(title,at,$("tRepeat").checked); save();
+    $("tTitle").value=""; render(); toast("Added for "+fmtTime(at));
+  };
+  function parseLine(line){
+    var m=line.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*[-:.,]?\s*(.+)$/i);
+    if(!m) return null;
+    var h=+m[1], mi=m[2]?+m[2]:0, suf=m[3]?m[3].toLowerCase().replace(/\./g,""):"";
+    if(mi>59||h>24) return null;
+    if(suf==="pm"&&h<12) h+=12;
+    else if(suf==="am"&&h===12) h=0;
+    else if(!suf && h>=13){ /* already 24-hour */ }
+    else if(!suf && h<=6) h+=12;
+    if(h>23) return null;
+    return {h:h,m:mi,title:m[4].trim()};
+  }
+  $("manyForm").onsubmit=function(e){
+    e.preventDefault();
+    var lines=$("bulk").value.split(/\n+/), n=0, bad=[];
+    lines.forEach(function(l){
+      if(!l.trim()) return;
+      var p=parseLine(l);
+      if(p&&p.title){ addTask(p.title,atFor(+$("bDay").value,p.h,p.m),false); n++; } else bad.push(l.trim());
+    });
+    save(); render();
+    if(n){ $("bulk").value=bad.join("\n"); }
+    toast(n+" task"+(n===1?"":"s")+" added"+(bad.length?". Could not read: "+bad.join(", "):""),6000);
+  };
+  /* ---------- Command box ---------- */
+    function greetText(){
+    var h=new Date().getHours();
+    var g=(h>=5&&h<12)?"Good morning":(h>=12&&h<17)?"Good afternoon":"Good evening";
+    return g;
+  }
+  $("cmdForm").onsubmit=function(e){
+    e.preventDefault();
+    var txt=$("cmd").value.trim(); if(!txt) return;
+    var hr=new Date().getHours(), dayOff=(hr>=18)?1:0;
+    var m=txt.match(/^(tomorrow|today)\s+(.*)$/i);
+    if(m){ dayOff=m[1].toLowerCase()==="tomorrow"?1:0; txt=m[2]; }
+    var p=parseLine(txt);
+    if(!p||!p.title){ toast("Sorry Sir, I need a time first. Try: 4:30 call the doctor",5000); return; }
+    var d=dayOff+((p.h<5&&hr>=5)?1:0);
+    var at=atFor(d,p.h,p.m);
+    addTask(p.title,at,false); save(); render();
+    $("cmd").value="";
+    toast("Done, Sir. "+p.title+" is set for "+dayLabel(at).toLowerCase()+" at "+fmtTime(at),5000);
+  };
+  $("tabOne").onclick=function(){ $("tabOne").setAttribute("aria-selected","true"); $("tabMany").setAttribute("aria-selected","false"); $("oneForm").style.display="flex"; $("manyForm").style.display="none"; };
+  $("tabMany").onclick=function(){ $("tabMany").setAttribute("aria-selected","true"); $("tabOne").setAttribute("aria-selected","false"); $("manyForm").style.display="flex"; $("oneForm").style.display="none"; };
+  $("clearDone").onclick=function(){ state.tasks=state.tasks.filter(function(t){return !t.done;}); save(); render(); };
+
+  /* ---------- Morning mode ---------- */
+  $("armBtn").onclick=function(){
+    state.armed=!state.armed; save();
+    if(state.armed){
+      ensureAudio(); shortChime(); requestWake();
+      try{ if("Notification" in window && Notification.permission==="default") Notification.requestPermission(); }catch(e){}
+      toast("Morning mode is on. Keep the app open with the screen on.",5000);
+    } else { try{ wake&&wake.release(); }catch(e){} }
+    render();
+  };
+  $("testBtn").onclick=function(){
+    ensureAudio();
+    showAlert({id:"__test",title:"This is a Reminder App test alarm",at:Date.now()},false,"due");
+  };
+  var origFinish=finish;
+  finish=function(id){ if(id==="__test") return; origFinish(id); };
+  $("sPre").onchange=function(){ state.pre=this.value; save(); };
+  $("sNag").onchange=function(){ state.nag=+this.value; save(); };
+
+  /* ---------- Routine ---------- */
+  var DEFAULT_ROUTINE=[
+    "7:00 Wake up",
+    "7:30 Exercise or a walk",
+    "8:30 Breakfast",
+    "9:00 Start work",
+    "11:00 Plan the day and check messages",
+    "1:00 Lunch break",
+    "2:00 Focused work",
+    "5:00 Wrap up and plan tomorrow",
+    "7:30 Dinner",
+    "9:00 Read or learn something new",
+    "10:30 Get ready for bed"
+  ].join("\n");
+  $("rSave").onclick=function(){ state.routine=$("routine").value; save(); toast("Routine saved"); };
+  $("rApply").onclick=function(){
+    var txt=$("routine").value; state.routine=txt;
+    var dayOff=+$("rDay").value, shift=+$("rShift").value, n=0, skip=0, bad=[];
+    txt.split(/\n+/).forEach(function(l){
+      if(!l.trim()) return;
+      var p=parseLine(l);
+      if(!p||!p.title){ bad.push(l.trim()); return; }
+      var d=dayOff+(p.h<5?1:0);
+      var at=atFor(d,p.h,p.m)+shift*60000;
+      var dup=state.tasks.some(function(t){return t.title===p.title&&t.at===at;});
+      if(dup){ skip++; return; }
+      addTask(p.title,at,false); n++;
+    });
+    save(); render();
+    toast(n+" task"+(n===1?"":"s")+" added"+(skip?", "+skip+" already there":"")+(bad.length?". Could not read: "+bad.join(", "):""),6000);
+  };
+
+  /* ---------- Sync between devices ---------- */
+  function normTask(t){ return {id:String(t.id),title:String(t.title),at:+t.at,repeat:!!t.repeat,done:!!t.done,snooze:+(t.snooze!=null?t.snooze:(t.snoozeUntil||0))||0}; }
+  function sigOf(o){
+    return JSON.stringify({tasks:(o.tasks||[]).map(normTask),pre:String(o.pre==null?"5":o.pre),nag:+(o.nag||2),routine:String(o.routine||"")});
+  }
+  function curSig(){ return sigOf({tasks:state.tasks,pre:state.pre,nag:state.nag,routine:state.routine}); }
+  function payload(){
+    return {v:1,updated:Date.now(),tasks:state.tasks.map(normTask),pre:String(state.pre),nag:+state.nag,routine:String(state.routine||"")};
+  }
+  function markSynced(){ var m={}; state.tasks.forEach(function(t){m[t.id]=1;}); state.syncedIds=m; saveLocal(); }
+  function schedWrite(){
+    if(!cloud.ref||!cloud.server) return;
+    if(curSig()===cloud.lastSig) return;
+    cloud.dirty=true; clearTimeout(cloud.t); cloud.t=setTimeout(doWrite,500);
+  }
+  function doWrite(){
+    if(!cloud.ref) return;
+    if(cloud.writing){ cloud.t=setTimeout(doWrite,300); return; }
+    var sg=curSig(); if(sg===cloud.lastSig){ cloud.dirty=false; return; }
+    cloud.writing=true; setStatus("Sync: saving");
+    cloud.ref.set(payload()).then(function(){
+      cloud.lastSig=sg; markSynced(); setStatus("Synced across your devices");
+    }).catch(function(){ setStatus("Sync problem: saved on this device only"); })
+    .then(function(){ cloud.writing=false; if(curSig()===cloud.lastSig) cloud.dirty=false; else schedWrite(); });
+  }
+  function applyRemote(d){
+    var old={}; state.tasks.forEach(function(t){old[t.id]=t;});
+    state.tasks=((d&&d.tasks)||[]).map(function(r){
+      var o=old[r.id];
+      var t={id:r.id,title:r.title,at:r.at,repeat:!!r.repeat,done:!!r.done,snoozeUntil:+r.snooze||0,fired:{},nagAt:0};
+      if(o&&o.at===r.at){ t.fired=o.fired||{}; t.nagAt=o.nagAt||0; }
+      return t;
+    });
+    if(d&&d.pre!=null) state.pre=String(d.pre);
+    if(d&&d.nag!=null) state.nag=+d.nag;
+    if(d&&typeof d.routine==="string"&&d.routine){
+      state.routine=d.routine;
+      if(document.activeElement!==$("routine")) $("routine").value=d.routine;
+    }
+    $("sPre").value=String(state.pre); $("sNag").value=String(state.nag);
+  }
+  function onRemote(snap){
+    if(snap.metadata&&snap.metadata.fromCache) return;
+    var d=snap.exists?snap.data():null;
+    if(!cloud.merged){
+      var rem=(d&&d.tasks)||[], remIds={}; rem.forEach(function(r){remIds[r.id]=1;});
+      var known=state.syncedIds||{};
+      var extra=state.tasks.filter(function(t){return !remIds[t.id]&&!known[t.id];});
+      var localRoutine=state.routine;
+      applyRemote(d);
+      if(!(d&&d.routine)) state.routine=localRoutine;
+      cloud.lastSig=d?sigOf(d):"";
+      state.tasks=state.tasks.concat(extra);
+      cloud.merged=true; cloud.server=true;
+      markSynced(); render(); tick();
+      setStatus("Synced across your devices");
+      schedWrite();
+      return;
+    }
+    if(cloud.dirty||cloud.writing) return;
+    if(d&&sigOf(d)===cloud.lastSig) return;
+    applyRemote(d); cloud.lastSig=d?sigOf(d):cloud.lastSig;
+    markSynced(); render();
+    if(current&&current!=="__test"){ var ct=find(current); if(!ct||ct.done||(ct.snoozeUntil&&ct.snoozeUntil>Date.now())) hideAlert(); }
+    setStatus("Synced across your devices");
+  }
+  var unsubRemote=null;
+  function showAcct(user,msg){
+    $("acct").style.display="";
+    $("acctMsg").textContent=msg||"";
+    $("acctOut").style.display=user?"none":"flex";
+    $("acctIn").style.display=user?"flex":"none";
+    $("acctWho").textContent=user?("Signed in as "+(user.email||"your account")):"";
+  }
+  function resetCloud(){
+    if(unsubRemote){ try{unsubRemote();}catch(e){} unsubRemote=null; }
+    clearTimeout(cloud.t);
+    cloud.ref=null; cloud.server=false; cloud.merged=false; cloud.dirty=false; cloud.writing=false; cloud.lastSig="";
+  }
+  function initCloud(){
+    var c=window.reminderCloud;
+    if(!c){ window.addEventListener("reminder-cloud-ready",initCloud,{once:true}); setStatus("Sync: starting"); return; }
+    if(!c.configured){
+      setStatus("This device only. Sync is off until Firebase is set up (see README).");
+      return;
+    }
+    $("aIn").onclick=function(){ c.signIn($("aEmail").value.trim(),$("aPass").value).catch(authErr); };
+    $("aUp").onclick=function(){ c.signUp($("aEmail").value.trim(),$("aPass").value).catch(authErr); };
+    $("aGoogle").onclick=function(){ c.google().catch(authErr); };
+    $("aOut").onclick=function(){ c.signOut(); };
+    function authErr(e){ showAcct(null,(e&&e.message)?e.message.replace("Firebase: ",""):"Could not sign in. Check your details."); }
+    c.onAuth(function(user){
+      resetCloud();
+      if(!user){ setStatus("Signed out. Working on this device only."); showAcct(null,"Sign in to keep your tasks in sync on all your devices."); return; }
+      showAcct(user,"");
+      cloud.ref={set:function(p){return c.set(p);}};
+      setStatus("Sync: connecting");
+      var timer=setTimeout(function(){ if(!cloud.server) setStatus("Sync not reachable yet. Working on this device."); },10000);
+      unsubRemote=c.subscribe(function(snap){ clearTimeout(timer); onRemote(snap); },function(){ clearTimeout(timer); cloud.ref=null; setStatus("Sync unavailable. Working on this device."); });
+    });
+  }
+
+  /* ---------- Start ---------- */
+  load();
+  $("routine").value=state.routine||DEFAULT_ROUTINE;
+  $("sPre").value=String(state.pre); $("sNag").value=String(state.nag);
+  var now=new Date(); if(now.getHours()>=18){ $("tDay").value="1"; $("bDay").value="1"; $("rDay").value="1"; }
+  $("greet").textContent=greetText();
+  render(); tick();
+  initCloud();
+  if("serviceWorker" in navigator){ window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); }); }
+  setInterval(function(){ $("greet").textContent=greetText(); },60000);
+  setInterval(tick,1000);
+})();
+</script>
+<script type="module" src="cloud.js"></script>
+</body>
+</html>
